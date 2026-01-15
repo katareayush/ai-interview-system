@@ -33,6 +33,18 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        {
+          error: 'Please verify your email before logging in',
+          needsVerification: true,
+          email: user.email
+        },
+        { status: 403 }
+      )
+    }
+
     const token = signToken({ userId: user.id, email: user.email })
     await setAuthCookie(token)
 

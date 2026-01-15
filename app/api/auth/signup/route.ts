@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { hashPassword, signToken, setAuthCookie } from '@/lib/auth'
+import { hashPassword } from '@/lib/auth'
+import { sendVerificationEmail } from '@/lib/email'
+import crypto from 'crypto'
+
+function generateVerificationToken(): string {
+  return crypto.randomBytes(32).toString('hex')
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,18 +38,33 @@ export async function POST(request: NextRequest) {
     }
 
     const hashedPassword = await hashPassword(password)
+    const verificationToken = generateVerificationToken()
+    const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
 
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
+        emailVerified: false,
+        verificationToken,
+        verificationTokenExpiry,
       },
     })
 
-    const token = signToken({ userId: user.id, email: user.email })
-    await setAuthCookie(token)
+    // Send verification email (don't fail signup if email fails)
+    try {
+      const emailResult = await sendVerificationEmail(email, verificationToken)
+      if (!emailResult.success) {
+        console.error('Failed to send verification email:', emailResult.error)
+      }
+    } catch (emailError) {
+      console.error('Failed to send verification email:', emailError)
+      // Continue - user can request resend later
+    }
 
     return NextResponse.json({
+      success: true,
+      message: 'Please check your email to verify your account',
       user: { id: user.id, email: user.email },
     })
   } catch (error) {

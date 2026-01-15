@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { sendInterviewReportEmail } from '@/lib/email'
 import OpenAI from 'openai'
 
 const openai = new OpenAI({
@@ -23,7 +24,14 @@ export async function POST(
   const interview = await prisma.interview.findFirst({
     where: { id },
     include: {
-      job: { select: { userId: true, title: true, description: true } },
+      job: {
+        select: {
+          userId: true,
+          title: true,
+          description: true,
+          user: { select: { email: true } }
+        }
+      },
     },
   })
 
@@ -91,6 +99,24 @@ Respond ONLY with valid JSON, no additional text.`
       },
     })
 
+    // Send interview report email
+    try {
+      const emailResult = await sendInterviewReportEmail(
+        interview.job.user.email,
+        evaluation,
+        interview.job.title,
+        id
+      )
+      if (emailResult.success) {
+        console.log(`Interview report email sent to ${interview.job.user.email}`)
+      } else {
+        console.error('Failed to send interview report email:', emailResult.error)
+      }
+    } catch (emailError) {
+      // Don't fail the evaluation if email fails
+      console.error('Failed to send interview report email:', emailError)
+    }
+
     return NextResponse.json({ evaluation })
   } catch (error) {
     console.error('Evaluation error:', error)
@@ -100,3 +126,4 @@ Respond ONLY with valid JSON, no additional text.`
     )
   }
 }
+
