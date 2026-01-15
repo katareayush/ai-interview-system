@@ -41,7 +41,6 @@ export default function InterviewPage() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunkIndexRef = useRef(0)
 
-  // Fetch interview details
   useEffect(() => {
     async function fetchInterview() {
       try {
@@ -69,7 +68,6 @@ export default function InterviewPage() {
     fetchInterview()
   }, [interviewId, router])
 
-  // Handle data channel messages from OpenAI
   const handleDataChannelMessage = useCallback(async (event: MessageEvent) => {
     try {
       const message = JSON.parse(event.data)
@@ -84,22 +82,18 @@ export default function InterviewPage() {
           break
 
         case 'response.audio_transcript.delta':
-          // AI is speaking - we could show this
           break
 
         case 'conversation.item.input_audio_transcription.completed':
-          // User speech transcribed
           setTranscript(prev => [...prev, { role: 'user', text: message.transcript }])
           break
 
         case 'response.function_call_arguments.done':
-          // Tool call completed
           if (message.name === 'record_answer') {
             const args = JSON.parse(message.arguments)
             setQuestionNumber(args.questionNumber)
             setTranscript(prev => [...prev, { role: 'assistant', text: `Q${args.questionNumber}: ${args.questionText}` }])
 
-            // Update interview in DB
             await fetch(`/api/interviews/${interviewId}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -109,7 +103,6 @@ export default function InterviewPage() {
               }),
             })
 
-            // Check if this was the 5th question
             if (args.questionNumber >= 5) {
               setTimeout(() => endInterview(), 5000)
             }
@@ -135,23 +128,19 @@ export default function InterviewPage() {
     }
   }, [interviewId, transcript])
 
-  // Start the interview
   async function startInterview() {
     setConnectionState('connecting')
     setError('')
 
     try {
-      // Get user media
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: true,
       })
       mediaStreamRef.current = stream
 
-      // Start recording
       startRecording(stream)
 
-      // Get OpenAI session
       const sessionRes = await fetch(`/api/interviews/${interviewId}/session`, {
         method: 'POST',
       })
@@ -162,28 +151,23 @@ export default function InterviewPage() {
 
       const { clientSecret } = await sessionRes.json()
 
-      // Create peer connection
       const pc = new RTCPeerConnection()
       peerConnectionRef.current = pc
 
-      // Add audio track to send to OpenAI
       const audioTrack = stream.getAudioTracks()[0]
       pc.addTrack(audioTrack, stream)
 
-      // Handle incoming audio from OpenAI
       pc.ontrack = (event) => {
         if (audioRef.current) {
           audioRef.current.srcObject = event.streams[0]
         }
       }
 
-      // Create data channel for events
       const dc = pc.createDataChannel('oai-events')
       dataChannelRef.current = dc
 
       dc.onopen = () => {
         setConnectionState('connected')
-        // Send initial response.create to start the AI
         dc.send(JSON.stringify({
           type: 'response.create',
         }))
@@ -195,11 +179,9 @@ export default function InterviewPage() {
         console.error('Data channel error:', e)
       }
 
-      // Create and set local offer
       const offer = await pc.createOffer()
       await pc.setLocalDescription(offer)
 
-      // Send offer to OpenAI
       const sdpRes = await fetch(
         `https://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2024-12-17`,
         {
@@ -234,7 +216,6 @@ export default function InterviewPage() {
 
     recorder.ondataavailable = async (event) => {
       if (event.data.size > 0) {
-        // Upload chunk (fire and forget)
         const formData = new FormData()
         formData.append('chunk', event.data)
         formData.append('index', String(chunkIndexRef.current++))
@@ -246,7 +227,6 @@ export default function InterviewPage() {
       }
     }
 
-    // Record in 10 second chunks
     recorder.start(10000)
     mediaRecorderRef.current = recorder
   }
@@ -254,7 +234,6 @@ export default function InterviewPage() {
   async function endInterview() {
     setConnectionState('ended')
 
-    // Complete interview and trigger evaluation
     await fetch(`/api/interviews/${interviewId}/complete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -283,28 +262,32 @@ export default function InterviewPage() {
     }
   }
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => cleanup()
   }, [])
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500">Loading...</p>
+      <div className="min-h-screen gradient-dark flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-surface-400 font-medium">Loading...</p>
+        </div>
       </div>
     )
   }
 
   if (error && !interview) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-500 mb-4">{error}</p>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md"
-          >
+      <div className="min-h-screen gradient-dark flex items-center justify-center">
+        <div className="text-center card p-8 max-w-md">
+          <div className="w-12 h-12 bg-error-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+            <svg className="w-6 h-6 text-error-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p className="text-error-600 font-medium mb-4">{error}</p>
+          <button onClick={() => router.push('/dashboard')} className="btn-primary">
             Back to Dashboard
           </button>
         </div>
@@ -313,80 +296,101 @@ export default function InterviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      {/* Header */}
-      <header className="bg-gray-800 px-4 py-3 flex justify-between items-center">
-        <div>
-          <h1 className="font-semibold">{interview?.job.title}</h1>
-          <p className="text-sm text-gray-400">Question {questionNumber} of 5</p>
+    <div className="min-h-screen gradient-dark text-white">
+      <header className="sticky top-0 z-40 glass-dark px-4 py-4">
+        <div className="max-w-4xl mx-auto flex justify-between items-center">
+          <div>
+            <h1 className="font-semibold text-white">{interview?.job.title}</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <div
+                    key={n}
+                    className={`w-8 h-1 rounded-full transition-all duration-300 ${n <= questionNumber ? 'bg-brand-500' : 'bg-surface-700'
+                      }`}
+                  />
+                ))}
+              </div>
+              <span className="text-sm text-surface-400 ml-2">Question {questionNumber} of 5</span>
+            </div>
+          </div>
+          <button
+            onClick={endInterview}
+            className="btn-danger"
+            disabled={connectionState === 'idle'}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            End Interview
+          </button>
         </div>
-        <button
-          onClick={endInterview}
-          className="px-4 py-2 bg-red-600 text-white text-sm rounded-md hover:bg-red-700"
-          disabled={connectionState === 'idle'}
-        >
-          End Interview
-        </button>
       </header>
 
-      {/* Main content */}
       <main className="max-w-4xl mx-auto p-6">
-        {/* Video preview */}
-        <div className="mb-6">
-          <video
-            ref={(el) => {
-              if (el && mediaStreamRef.current) {
-                el.srcObject = mediaStreamRef.current
-              }
-            }}
-            autoPlay
-            muted
-            playsInline
-            className="w-full max-w-md mx-auto rounded-lg bg-gray-800"
-          />
+        <div className="mb-8">
+          <div className="relative aspect-video max-w-lg mx-auto rounded-2xl overflow-hidden bg-surface-800 shadow-elevated">
+            <video
+              ref={(el) => {
+                if (el && mediaStreamRef.current) {
+                  el.srcObject = mediaStreamRef.current
+                }
+              }}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+            />
+            {connectionState === 'connected' && (
+              <div className="absolute bottom-4 left-4 flex items-center gap-2 glass rounded-full px-3 py-1.5 text-sm">
+                <span className={`w-2 h-2 rounded-full ${isAISpeaking ? 'bg-success-500 animate-pulse' : 'bg-surface-400'}`} />
+                <span className="text-surface-900">{isAISpeaking ? 'AI speaking' : 'Listening'}</span>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* AI Audio output */}
         <audio ref={audioRef} autoPlay />
 
-        {/* Status and controls */}
         <div className="text-center mb-8">
           {connectionState === 'idle' && (
-            <button
-              onClick={startInterview}
-              className="px-8 py-4 bg-green-600 text-white text-lg rounded-lg hover:bg-green-700"
-            >
+            <button onClick={startInterview} className="btn-success text-lg px-10 py-4 shadow-glow-success">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
               Start Interview
             </button>
           )}
 
           {connectionState === 'connecting' && (
-            <p className="text-yellow-400">Connecting to AI interviewer...</p>
-          )}
-
-          {connectionState === 'connected' && (
-            <div className="flex items-center justify-center gap-2">
-              <div
-                className={`w-3 h-3 rounded-full ${isAISpeaking ? 'bg-green-500 animate-pulse' : 'bg-gray-500'}`}
-              />
-              <p>{isAISpeaking ? 'AI is speaking...' : 'Listening...'}</p>
+            <div className="flex items-center justify-center gap-3 text-warning-400">
+              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+              <span className="font-medium">Connecting to AI interviewer...</span>
             </div>
           )}
 
           {connectionState === 'ended' && (
-            <p className="text-gray-400">Interview ended. Redirecting...</p>
+            <div className="flex items-center justify-center gap-3 text-surface-400">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span className="font-medium">Interview ended. Redirecting...</span>
+            </div>
           )}
         </div>
 
-        {/* Live signals */}
         {Object.keys(liveSignals).length > 0 && (
-          <div className="bg-gray-800 rounded-lg p-4 mb-6">
-            <h3 className="text-sm font-medium text-gray-400 mb-3">Live Feedback</h3>
-            <div className="grid grid-cols-3 gap-4">
+          <div className="glass-dark rounded-2xl p-6 mb-6 animate-fade-in">
+            <h3 className="text-sm font-medium text-surface-400 mb-4">Live Feedback</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {Object.entries(liveSignals).map(([qNum, signal]) => (
-                <div key={qNum} className="text-center">
-                  <p className="text-xs text-gray-500 mb-1">Q{qNum}</p>
-                  <div className="space-y-1">
+                <div key={qNum} className="bg-surface-800/50 rounded-xl p-4">
+                  <p className="text-xs text-surface-500 mb-3 font-medium">Question {qNum}</p>
+                  <div className="space-y-3">
                     <SignalBar label="Confidence" value={signal.confidence} />
                     <SignalBar label="Relevance" value={signal.relevance} />
                     <SignalBar label="Clarity" value={signal.clarity} />
@@ -397,23 +401,33 @@ export default function InterviewPage() {
           </div>
         )}
 
-        {/* Transcript */}
         {transcript.length > 0 && (
-          <div className="bg-gray-800 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-400 mb-3">Transcript</h3>
-            <div className="space-y-2 max-h-60 overflow-y-auto">
+          <div className="glass-dark rounded-2xl p-6 animate-fade-in">
+            <h3 className="text-sm font-medium text-surface-400 mb-4">Transcript</h3>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-2">
               {transcript.map((item, i) => (
-                <p key={i} className={`text-sm ${item.role === 'user' ? 'text-blue-300' : 'text-gray-300'}`}>
-                  <span className="font-medium">{item.role === 'user' ? 'You: ' : 'AI: '}</span>
-                  {item.text}
-                </p>
+                <div
+                  key={i}
+                  className={`p-4 rounded-xl text-sm ${item.role === 'user'
+                      ? 'bg-brand-500/10 border border-brand-500/20'
+                      : 'bg-surface-800/50'
+                    }`}
+                >
+                  <span className={`font-medium ${item.role === 'user' ? 'text-brand-400' : 'text-surface-400'}`}>
+                    {item.role === 'user' ? 'You' : 'AI'}:
+                  </span>{' '}
+                  <span className="text-surface-200">{item.text}</span>
+                </div>
               ))}
             </div>
           </div>
         )}
 
         {error && (
-          <div className="mt-4 p-3 bg-red-900/50 text-red-300 rounded-md text-sm">
+          <div className="mt-6 p-4 bg-error-500/10 border border-error-500/20 text-error-400 rounded-xl text-sm flex items-center gap-3">
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             {error}
           </div>
         )}
@@ -423,16 +437,17 @@ export default function InterviewPage() {
 }
 
 function SignalBar({ label, value }: { label: string; value: number }) {
+  const percentage = Math.round(value * 100)
   return (
     <div>
-      <div className="flex justify-between text-xs text-gray-500 mb-1">
+      <div className="flex justify-between text-xs text-surface-500 mb-1.5">
         <span>{label}</span>
-        <span>{Math.round(value * 100)}%</span>
+        <span className="text-surface-300 font-medium">{percentage}%</span>
       </div>
-      <div className="h-1 bg-gray-700 rounded-full overflow-hidden">
+      <div className="h-1.5 bg-surface-700 rounded-full overflow-hidden">
         <div
-          className="h-full bg-green-500 rounded-full transition-all"
-          style={{ width: `${value * 100}%` }}
+          className="h-full bg-gradient-to-r from-brand-500 to-success-500 rounded-full transition-all duration-500"
+          style={{ width: `${percentage}%` }}
         />
       </div>
     </div>
