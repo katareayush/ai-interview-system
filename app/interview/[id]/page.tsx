@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
+import Link from 'next/link'
 
 interface Interview {
   id: string
@@ -268,10 +269,10 @@ export default function InterviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen gradient-dark flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-surface-50">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-surface-400 font-medium">Loading...</p>
+          <div className="w-10 h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-surface-500 font-medium">Loading...</p>
         </div>
       </div>
     )
@@ -279,7 +280,7 @@ export default function InterviewPage() {
 
   if (error && !interview) {
     return (
-      <div className="min-h-screen gradient-dark flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-surface-50">
         <div className="text-center card p-8 max-w-md">
           <div className="w-12 h-12 bg-error-100 rounded-xl flex items-center justify-center mx-auto mb-4">
             <svg className="w-6 h-6 text-error-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -287,31 +288,31 @@ export default function InterviewPage() {
             </svg>
           </div>
           <p className="text-error-600 font-medium mb-4">{error}</p>
-          <button onClick={() => router.push('/dashboard')} className="btn-primary">
+          <Link href="/dashboard" className="btn-primary">
             Back to Dashboard
-          </button>
+          </Link>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen gradient-dark text-white">
-      <header className="sticky top-0 z-40 glass-dark px-4 py-4">
-        <div className="max-w-4xl mx-auto flex justify-between items-center">
+    <div className="min-h-screen bg-surface-50">
+      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-surface-100">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <div>
-            <h1 className="font-semibold text-white">{interview?.job.title}</h1>
+            <h1 className="font-semibold text-surface-900">{interview?.job.title}</h1>
             <div className="flex items-center gap-2 mt-1">
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <div
                     key={n}
-                    className={`w-8 h-1 rounded-full transition-all duration-300 ${n <= questionNumber ? 'bg-brand-500' : 'bg-surface-700'
+                    className={`w-8 h-1 rounded-full transition-all duration-300 ${n <= questionNumber ? 'bg-brand-600' : 'bg-surface-200'
                       }`}
                   />
                 ))}
               </div>
-              <span className="text-sm text-surface-400 ml-2">Question {questionNumber} of 5</span>
+              <span className="text-sm text-surface-500 ml-2">Question {questionNumber} of 5</span>
             </div>
           </div>
           <button
@@ -327,9 +328,9 @@ export default function InterviewPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto p-6">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
-          <div className="relative aspect-video max-w-lg mx-auto rounded-2xl overflow-hidden bg-surface-800 shadow-elevated">
+          <div className="relative aspect-video max-w-lg mx-auto rounded-2xl overflow-hidden bg-surface-100 shadow-elevated border border-surface-200">
             <video
               ref={(el) => {
                 if (el && mediaStreamRef.current) {
@@ -342,9 +343,9 @@ export default function InterviewPage() {
               className="w-full h-full object-cover"
             />
             {connectionState === 'connected' && (
-              <div className="absolute bottom-4 left-4 flex items-center gap-2 glass rounded-full px-3 py-1.5 text-sm">
+              <div className="absolute bottom-4 left-4 flex items-center gap-2 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 text-sm shadow-soft">
                 <span className={`w-2 h-2 rounded-full ${isAISpeaking ? 'bg-success-500 animate-pulse' : 'bg-surface-400'}`} />
-                <span className="text-surface-900">{isAISpeaking ? 'AI speaking' : 'Listening'}</span>
+                <span className="text-surface-700">{isAISpeaking ? 'AI speaking' : 'Listening'}</span>
               </div>
             )}
           </div>
@@ -364,17 +365,17 @@ export default function InterviewPage() {
           )}
 
           {connectionState === 'connecting' && (
-            <div className="flex items-center justify-center gap-3 text-warning-400">
+            <div className="flex items-center justify-center gap-3 text-brand-600">
               <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
-              <span className="font-medium">Connecting to AI interviewer...</span>
+              <span className="font-medium text-surface-700">Connecting to AI interviewer...</span>
             </div>
           )}
 
           {connectionState === 'ended' && (
-            <div className="flex items-center justify-center gap-3 text-surface-400">
+            <div className="flex items-center justify-center gap-3 text-surface-500">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
@@ -384,11 +385,11 @@ export default function InterviewPage() {
         </div>
 
         {Object.keys(liveSignals).length > 0 && (
-          <div className="glass-dark rounded-2xl p-6 mb-6 animate-fade-in">
-            <h3 className="text-sm font-medium text-surface-400 mb-4">Live Feedback</h3>
+          <div className="card p-6 mb-6 animate-fade-in">
+            <h3 className="text-sm font-medium text-surface-500 mb-4">Live Feedback</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {Object.entries(liveSignals).map(([qNum, signal]) => (
-                <div key={qNum} className="bg-surface-800/50 rounded-xl p-4">
+                <div key={qNum} className="bg-surface-50 rounded-xl p-4 border border-surface-100">
                   <p className="text-xs text-surface-500 mb-3 font-medium">Question {qNum}</p>
                   <div className="space-y-3">
                     <SignalBar label="Confidence" value={signal.confidence} />
@@ -402,21 +403,21 @@ export default function InterviewPage() {
         )}
 
         {transcript.length > 0 && (
-          <div className="glass-dark rounded-2xl p-6 animate-fade-in">
-            <h3 className="text-sm font-medium text-surface-400 mb-4">Transcript</h3>
+          <div className="card p-6 animate-fade-in">
+            <h3 className="text-sm font-medium text-surface-500 mb-4">Transcript</h3>
             <div className="space-y-3 max-h-72 overflow-y-auto pr-2">
               {transcript.map((item, i) => (
                 <div
                   key={i}
                   className={`p-4 rounded-xl text-sm ${item.role === 'user'
-                      ? 'bg-brand-500/10 border border-brand-500/20'
-                      : 'bg-surface-800/50'
+                    ? 'bg-brand-50 border border-brand-100'
+                    : 'bg-surface-50 border border-surface-100'
                     }`}
                 >
-                  <span className={`font-medium ${item.role === 'user' ? 'text-brand-400' : 'text-surface-400'}`}>
-                    {item.role === 'user' ? 'You' : 'AI'}:
+                  <span className={`font-medium ${item.role === 'user' ? 'text-brand-600' : 'text-surface-500'}`}>
+                    {item.role === 'user' ? 'You' : 'AI Interviewer'}:
                   </span>{' '}
-                  <span className="text-surface-200">{item.text}</span>
+                  <span className="text-surface-700">{item.text}</span>
                 </div>
               ))}
             </div>
@@ -424,7 +425,7 @@ export default function InterviewPage() {
         )}
 
         {error && (
-          <div className="mt-6 p-4 bg-error-500/10 border border-error-500/20 text-error-400 rounded-xl text-sm flex items-center gap-3">
+          <div className="mt-6 p-4 bg-error-50 border border-error-100 text-error-700 rounded-xl text-sm flex items-center gap-3">
             <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -442,11 +443,11 @@ function SignalBar({ label, value }: { label: string; value: number }) {
     <div>
       <div className="flex justify-between text-xs text-surface-500 mb-1.5">
         <span>{label}</span>
-        <span className="text-surface-300 font-medium">{percentage}%</span>
+        <span className="text-surface-700 font-medium">{percentage}%</span>
       </div>
-      <div className="h-1.5 bg-surface-700 rounded-full overflow-hidden">
+      <div className="h-1.5 bg-surface-100 rounded-full overflow-hidden">
         <div
-          className="h-full bg-gradient-to-r from-brand-500 to-success-500 rounded-full transition-all duration-500"
+          className="h-full bg-gradient-to-r from-brand-500 to-brand-600 rounded-full transition-all duration-500"
           style={{ width: `${percentage}%` }}
         />
       </div>
